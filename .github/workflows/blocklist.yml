@@ -2,11 +2,15 @@ name: Update blocklist
 
 on:
   schedule:
-    - cron: "17 3 * * *"      # every day at 03:17 UTC
-  workflow_dispatch:           # adds a "Run workflow" button in the Actions tab
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
-  contents: write              # needed to create/update the release
+  contents: write
+
+env:
+  MAX_BYTES: 1638400
+  OUT: blocklist.bin
 
 jobs:
   build:
@@ -14,26 +18,46 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download source list (haGeZi DoH/VPN/proxy bypass)
+      - name: Download source lists
         run: |
-          curl -fsSL -o doh-vpn.txt \
-            "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt"
-          test "$(wc -l < doh-vpn.txt)" -gt 1000
+          mkdir -p lists
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/ultimate-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/ultimate-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/popupads-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/popupads-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/tif.mini-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.mini-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/dyndns-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/dyndns-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/doh-vpn-proxy-bypass-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/doh-vpn-proxy-bypass-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/gambling.medium-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/gambling.medium-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/anti.piracy-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/anti.piracy-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/nsfw-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/nsfw-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/oisd-nsfw-small-domainswild2.txt "https://nsfw-small.oisd.nl/domainswild2"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/stevenblack-hosts.txt "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
+          for f in lists/*.txt; do
+            n=$(wc -l < "$f")
+            echo "$f: $n lines"
+            test "$n" -gt 100
+          done
 
-      - name: Build the .bin (Rust tool, standard library only)
+      - name: Build the .bin
         run: |
           rustc -O make_blocklist_v3.rs -o make_blocklist_v3
-          # To merge more lists, download them above and add them after doh-vpn.txt (the order only affects the report).
-          ./make_blocklist_v3 -o haGeZi-doh-vpn.bin --max-bytes 1638400 doh-vpn.txt
+          ok=0
+          for bits in 40 38 36 34 32 30; do
+            ./make_blocklist_v3 -o "$OUT" --hash-bits "$bits" lists/*.txt | tail -12
+            size=$(stat -c%s "$OUT")
+            echo ">>> hash-bits=$bits size=$size"
+            if [ "$size" -lt "$MAX_BYTES" ]; then ok=1; break; fi
+          done
+          test "$ok" = 1 || { echo "Does not fit even at 30 bits: remove a list"; exit 1; }
 
       - name: Sanity checks
         run: |
-          head -c4 haGeZi-doh-vpn.bin | grep -q DNSB
-          test "$(stat -c%s haGeZi-doh-vpn.bin)" -lt 1638400   # blocklist partition is 0x190000 bytes
+          head -c4 "$OUT" | grep -q DNSB
+          test "$(stat -c%s "$OUT")" -lt "$MAX_BYTES"
 
-      - name: Publish as release "latest"
+      - name: Publish as release latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest blocklist" --notes "Rebuilt daily"
-          gh release upload latest haGeZi-doh-vpn.bin --clobber
+          gh release delete-asset latest haGeZi-doh-vpn.bin --yes 2>/dev/null || true
+          gh release upload latest "$OUT" --clobber

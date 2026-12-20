@@ -21,7 +21,7 @@ jobs:
       - name: Download source lists
         run: |
           mkdir -p lists
-          curl -fsSL --retry 3 --retry-delay 5 -o lists/ultimate-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/ultimate-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/ultimate.mini-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/ultimate.mini-onlydomains.txt"
           curl -fsSL --retry 3 --retry-delay 5 -o lists/popupads-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/popupads-onlydomains.txt"
           curl -fsSL --retry 3 --retry-delay 5 -o lists/tif.mini-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.mini-onlydomains.txt"
           curl -fsSL --retry 3 --retry-delay 5 -o lists/dyndns-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/dyndns-onlydomains.txt"
@@ -29,10 +29,9 @@ jobs:
           curl -fsSL --retry 3 --retry-delay 5 -o lists/gambling.medium-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/gambling.medium-onlydomains.txt"
           curl -fsSL --retry 3 --retry-delay 5 -o lists/anti.piracy-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/anti.piracy-onlydomains.txt"
           curl -fsSL --retry 3 --retry-delay 5 -o lists/nsfw-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/nsfw-onlydomains.txt"
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/fake-onlydomains.txt "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/fake-onlydomains.txt"
           curl -fsSL --retry 3 --retry-delay 5 -o lists/oisd-nsfw-small-domainswild2.txt "https://nsfw-small.oisd.nl/domainswild2"
-          curl -fsSL --retry 3 --retry-delay 5 -o lists/stevenblack-hosts.txt "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"
-          for f in lists/*.txt; do
-            n=$(wc -l < "$f")
+          curl -fsSL --retry 3 --retry-delay 5 -o lists/stevenblack-fakenews-gambling-porn-hosts.txt "https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/fakenews-gambling-porn/hosts"            n=$(wc -l < "$f")
             echo "$f: $n lines"
             test "$n" -gt 100
           done

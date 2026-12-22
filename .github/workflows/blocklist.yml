@@ -1,0 +1,39 @@
+name: Update blocklist
+
+on:
+  schedule:
+    - cron: "17 3 * * *"      # every day at 03:17 UTC
+  workflow_dispatch:           # adds a "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write              # needed to create/update the release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download source list (haGeZi DoH/VPN/proxy bypass)
+        run: |
+          curl -fsSL -o doh-vpn.txt \
+            "https://raw.githubusercontent.com/hagezi/dns-blocklists/refs/heads/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt"
+          test "$(wc -l < doh-vpn.txt)" -gt 1000
+
+      - name: Build the .bin (Rust tool, standard library only)
+        run: |
+          rustc -O make_blocklist_v3.rs -o make_blocklist_v3
+          # To merge more lists, download them above and add them after doh-vpn.txt (the order only affects the report).
+          ./make_blocklist_v3 -o haGeZi-doh-vpn.bin --max-bytes 1638400 doh-vpn.txt
+
+      - name: Sanity checks
+        run: |
+          head -c4 haGeZi-doh-vpn.bin | grep -q DNSB
+          test "$(stat -c%s haGeZi-doh-vpn.bin)" -lt 1638400   # blocklist partition is 0x190000 bytes
+
+      - name: Publish as release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest blocklist" --notes "Rebuilt daily"
+          gh release upload latest haGeZi-doh-vpn.bin --clobber
